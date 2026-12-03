@@ -1,0 +1,37 @@
+{
+  "validBookings": [
+    {
+      "scenario": "Sedan 3-day booking with insurance and SAVE10 promo",
+      "vehicleId": "veh-sedan-01",
+      "vehicleName": "Honda City ZX",
+      "customerName": "Aarav Sharma",
+      "days": 3,
+      "includeInsurance": true,
+      "promoCode": "SAVE10",
+      "expectedTotalFormatted": "Rs. 6,990",
+      "expectedTotalInr": 6990
+    },
+    {
+      "scenario": "EV 2-day booking without insurance or promo",
+      "vehicleId": "veh-ev-03",
+      "vehicleName": "Tata Nexon EV Max",
+      "customerName": "Neha Verma",
+      "days": 2,
+      "includeInsurance": false,
+      "promoCode": "",
+      "expectedTotalFormatted": "Rs. 5,600",
+      "expectedTotalInr": 5600
+    },
+    {
+      "scenario": "SUV 4-day booking with insurance and lowercase save10 promo",
+      "vehicleId": "veh-suv-02",
+      "vehicleName": "Mahindra XUV700",
+      "customerName": "Rohan Gupta",
+      "days": 4,
+      "includeInsurance": true,
+      "promoCode": "save10",
+      "expectedTotalFormatted": "Rs. 14,360",
+      "expectedTotalInr": 14360
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+import { test, expect } from '@playwright/test';
+import {
+  assertBookingContract,
+  assertVehicleContract,
+  BookingContract,
+  VehicleContract
+} from '../../src/utils/contractValidator';
+
+test.describe('Car Rental System - REST API & Contract Validation Suite', () => {
+  test('GET /api/vehicles returns valid contract and supports filtering', async ({ request }) => {
+    const allRes = await request.get('/api/vehicles');
+    expect(allRes.status()).toBe(200);
+
+    const allBody = (await allRes.json()) as { count: number; vehicles: VehicleContract[] };
+    expect(allBody.count).toBe(4);
+    for (const vehicle of allBody.vehicles) {
+      assertVehicleContract(vehicle);
+    }
+
+    const evRes = await request.get('/api/vehicles?category=EV&available=true');
+    expect(evRes.status()).toBe(200);
+    const evBody = (await evRes.json()) as { count: number; vehicles: VehicleContract[] };
+    expect(evBody.count).toBe(1);
+    expect(evBody.vehicles[0].id).toBe('veh-ev-03');
+  });
+
+  test('POST /api/bookings creates reservation and GET /api/bookings/:id persists state', async ({
+    request
+  }) => {
+    const createRes = await request.post('/api/bookings', {
+      data: {
+        vehicleId: 'veh-sedan-01',
+        customerName: 'Priya Nair',
+        days: 5,
+        includeInsurance: true,
+        promoCode: 'SAVE10'
+      }
+    });
+
+    expect(createRes.status()).toBe(201);
+    const { booking } = (await createRes.json()) as { booking: BookingContract };
+    assertBookingContract(booking);
+    expect(booking.pricing.promoApplied).toBe(true);
+    expect(booking.pricing.totalInr).toBe(11650);
+
+    const getRes = await request.get(`/api/bookings/${booking.bookingId}`);
+    expect(getRes.status()).toBe(200);
+    const fetched = (await getRes.json()) as { booking: BookingContract };
+    expect(fetched.booking.bookingId).toBe(booking.bookingId);
+    expect(fetched.booking.customerName).toBe('Priya Nair');
+  });
+
+  test('returns 409 Conflict for unavailable vehicle and 400 for invalid payloads', async ({
+    request
+  }) => {
+    const conflictRes = await request.post('/api/bookings', {
+      data: {
+        vehicleId: 'veh-maint-04',
+        customerName: 'Vikram Singh',
+        days: 2,
+        includeInsurance: false
+      }
+    });
+    expect(conflictRes.status()).toBe(409);
+
+    const invalidDaysRes = await request.post('/api/bookings', {
+      data: {
+        vehicleId: 'veh-sedan-01',
+        customerName: 'Vikram Singh',
+        days: 45,
+        includeInsurance: false
+      }
+    });
+    expect(invalidDaysRes.status()).toBe(400);
+
+    const missingBookingRes = await request.get('/api/bookings/BK-999999');
+    expect(missingBookingRes.status()).toBe(404);
+  });
+});
