@@ -48,8 +48,13 @@ function runCli(argv: string[]): number {
     return strict && summary.failed > 0 ? 1 : 0;
   }
 
-  console.log('Usage: node src/utils/qaToolkitCli.ts <testdata|summary> [results.json] [--strict]');
-  return 0;
+  if (command === 'help' || command === '--help' || command === '-h') {
+    console.log('Usage: node src/utils/qaToolkitCli.ts <testdata|summary> [results.json] [--strict]');
+    return 0;
+  }
+
+  console.error(`Unknown command: "${command}". Usage: node src/utils/qaToolkitCli.ts <testdata|summary> [results.json] [--strict]`);
+  return 1;
 }
 
 if (process.argv[1] && process.argv[1].endsWith('qaToolkitCli.ts')) {

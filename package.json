@@ -8,10 +8,15 @@
     "test:ui": "playwright test --project=ui-chromium",
     "test:api": "playwright test --project=api",
     "test:ai": "playwright test --project=ai-eval",
+    "test:shard1": "playwright test --shard=1/2",
+    "test:shard2": "playwright test --shard=2/2",
     "typecheck": "tsc --noEmit",
     "report": "playwright show-report",
     "qa:testdata": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/utils/qaToolkitCli.ts testdata",
     "qa:summary": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/utils/qaToolkitCli.ts summary"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   },
   "keywords": [
     "playwright",

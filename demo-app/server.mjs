@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { URL } from 'node:url';
 
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || '127.0.0.1';
+const DEMO_API_KEY = process.env.DEMO_API_KEY || 'driveflow-qa-key-2026';
 
 const VEHICLES = [
   {
@@ -76,7 +78,14 @@ const INJECTION_PATTERNS = [
 ];
 
 const bookings = new Map();
+const activeTokens = new Set();
 let bookingSeq = 1000;
+
+function extractBearerToken(req) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return '';
+  return authHeader.slice('Bearer '.length).trim();
+}
 
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -510,6 +519,45 @@ export function createServer() {
         return;
       }
       sendJson(res, 200, { booking: found });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/token') {
+      try {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const apiKey = String(body.apiKey || '').trim();
+        if (username !== 'qa-automation' || apiKey !== DEMO_API_KEY) {
+          sendJson(res, 401, { error: 'Invalid credentials' });
+          return;
+        }
+        const token = `dfqa_${crypto.randomBytes(16).toString('hex')}`;
+        activeTokens.add(token);
+        sendJson(res, 200, {
+          token,
+          tokenType: 'Bearer',
+          expiresInSec: 900,
+          scope: 'bookings:write'
+        });
+      } catch (err) {
+        sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid request' });
+      }
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/bookings/')) {
+      const token = extractBearerToken(req);
+      if (!token || !activeTokens.has(token)) {
+        sendJson(res, 401, { error: 'Valid Bearer token required' });
+        return;
+      }
+      const bookingId = pathname.replace('/api/bookings/', '').trim();
+      if (!bookings.has(bookingId)) {
+        sendJson(res, 404, { error: `Booking ${bookingId} not found` });
+        return;
+      }
+      bookings.delete(bookingId);
+      sendJson(res, 200, { deleted: true, bookingId });
       return;
     }
 

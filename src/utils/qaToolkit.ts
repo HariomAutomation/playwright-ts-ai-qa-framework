@@ -240,7 +240,18 @@ function stripAnsi(text: string): string {
   return text.replace(/\u001b\[[0-9;]*m/g, '');
 }
 
-export function summarizePlaywrightReport(rawReport: PlaywrightJsonReport): ReportSummary {
+function extractDiagnosticLine(rawMessage: string): string {
+  const cleaned = stripAnsi(rawMessage);
+  const firstNonEmpty = cleaned
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  return (firstNonEmpty || cleaned.trim()).slice(0, 180);
+}
+
+export function summarizePlaywrightReport(rawReport: PlaywrightJsonReport | null | undefined): ReportSummary {
+  const safeReport: PlaywrightJsonReport =
+    rawReport && typeof rawReport === 'object' ? rawReport : {};
   const projectMap = new Map<string, ProjectSummary>();
   const timings: TestTimingEntry[] = [];
   const failures: FailureDiagnostic[] = [];
@@ -271,7 +282,7 @@ export function summarizePlaywrightReport(rawReport: PlaywrightJsonReport): Repo
         const projStats = ensureProject(project);
         const results = testEntry.results ?? [];
         const lastResult = results[results.length - 1];
-        const durationMs = results.reduce((sum, r) => sum + (Number(r.duration) || 0), 0);
+        const durationMs = results.reduce((sum, r) => sum + Math.max(0, Number(r.duration) || 0), 0);
         const outcome = testEntry.status || (spec.ok ? 'expected' : 'unexpected');
 
         total += 1;
@@ -294,7 +305,7 @@ export function summarizePlaywrightReport(rawReport: PlaywrightJsonReport): Repo
           failures.push({
             title: fullTitle,
             project,
-            message: stripAnsi(rawMsg).split('\n')[0].slice(0, 180)
+            message: extractDiagnosticLine(rawMsg)
           });
         }
 
@@ -312,13 +323,13 @@ export function summarizePlaywrightReport(rawReport: PlaywrightJsonReport): Repo
     }
   }
 
-  for (const rootSuite of rawReport.suites ?? []) {
+  for (const rootSuite of safeReport.suites ?? []) {
     walkSuite(rootSuite, []);
   }
 
   const durationMs =
-    typeof rawReport.stats?.duration === 'number' && rawReport.stats.duration > 0
-      ? Math.round(rawReport.stats.duration)
+    typeof safeReport.stats?.duration === 'number' && safeReport.stats.duration > 0
+      ? Math.round(safeReport.stats.duration)
       : Math.round(summedDurationMs);
 
   const passRatePct = total === 0 ? 0 : Number((((passed + flaky) / total) * 100).toFixed(1));
@@ -349,9 +360,22 @@ export function formatMarkdownSummary(summary: ReportSummary): string {
   ];
 
   if (summary.projects.length > 0) {
-    lines.push('### Breakdown by Project', '', '| Project | Total | Passed | Failed | Flaky |', '| --- | ---: | ---: | ---: | ---: |');
+    lines.push(
+      '### Breakdown by Project',
+      '',
+      '| Project | Total | Passed | Failed | Flaky | Skipped |',
+      '| --- | ---: | ---: | ---: | ---: | ---: |'
+    );
     for (const p of summary.projects) {
-      lines.push(`| ${p.project} | ${p.total} | ${p.passed} | ${p.failed} | ${p.flaky} |`);
+      lines.push(`| ${p.project} | ${p.total} | ${p.passed} | ${p.failed} | ${p.flaky} | ${p.skipped} |`);
+    }
+    lines.push('');
+  }
+
+  if (summary.slowestTests.length > 0) {
+    lines.push('### Slowest Tests', '');
+    for (const t of summary.slowestTests.slice(0, 3)) {
+      lines.push(`- **[${t.project}]** ${t.title} (\`${Math.round(t.durationMs)}ms\`)`);
     }
     lines.push('');
   }

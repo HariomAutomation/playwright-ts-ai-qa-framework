@@ -50,7 +50,11 @@ test.describe('Custom QA Utility (qaToolkit) - Unit, Edge-Case & Integration Sui
     ).toThrow(/At least one available vehicle/i);
   });
 
-  test('summarizes empty, nested, flaky, skipped, and failed Playwright JSON reports accurately', () => {
+  test('summarizes null, empty, nested, flaky, skipped, and failed Playwright JSON reports accurately', () => {
+    const nullSummary = summarizePlaywrightReport(null);
+    expect(nullSummary.total).toBe(0);
+    expect(nullSummary.passRatePct).toBe(0);
+
     const emptySummary = summarizePlaywrightReport({});
     expect(emptySummary.total).toBe(0);
     expect(emptySummary.passRatePct).toBe(0);
@@ -110,7 +114,7 @@ test.describe('Custom QA Utility (qaToolkit) - Unit, Edge-Case & Integration Sui
                     {
                       status: 'failed',
                       duration: 120,
-                      error: { message: '\u001b[31mExpected 201, received 500\u001b[39m\nstack line' }
+                      error: { message: '\n\u001b[31mExpected 201, received 500\u001b[39m\nstack line' }
                     }
                   ]
                 }
@@ -134,11 +138,13 @@ test.describe('Custom QA Utility (qaToolkit) - Unit, Edge-Case & Integration Sui
 
     const md = formatMarkdownSummary(summary);
     expect(md).toContain('## Playwright Execution Summary');
-    expect(md).toContain('| ui-chromium | 2 | 1 | 0 | 1 |');
+    expect(md).toContain('| ui-chromium | 2 | 1 | 0 | 1 | 0 |');
+    expect(md).toContain('| api | 2 | 0 | 1 | 0 | 1 |');
+    expect(md).toContain('### Slowest Tests');
     expect(md).toContain('Expected 201, received 500');
   });
 
-  test('CLI generates valid JSON testdata and gracefully handles missing/malformed report files', () => {
+  test('CLI generates valid JSON testdata and gracefully handles missing/malformed files and unknown commands', () => {
     const cliPath = path.resolve(process.cwd(), 'src/utils/qaToolkitCli.ts');
     const nodeFlags = ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', cliPath];
     const stdout = execFileSync(process.execPath, [...nodeFlags, 'testdata'], { encoding: 'utf8' });
@@ -171,5 +177,16 @@ test.describe('Custom QA Utility (qaToolkit) - Unit, Edge-Case & Integration Sui
       fs.rmSync(tmpBadFile, { force: true });
     }
     expect(badJsonExit).toBe(1);
+
+    let unknownCmdExit = 0;
+    try {
+      execFileSync(process.execPath, [...nodeFlags, 'unknown-command'], {
+        encoding: 'utf8',
+        stdio: 'pipe'
+      });
+    } catch (err) {
+      unknownCmdExit = (err as { status?: number }).status ?? 1;
+    }
+    expect(unknownCmdExit).toBe(1);
   });
 });
