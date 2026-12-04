@@ -5,6 +5,12 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   playwright-qa-gate:
@@ -17,7 +23,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -32,6 +38,10 @@ jobs:
       - name: Run UI, API, and RAG Evaluation suites
         run: npx playwright test
 
+      - name: Publish QA summary to GitHub Step Summary
+        if: ${{ !cancelled() }}
+        run: npm run qa:summary >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Playwright HTML Report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -39,3 +49,14 @@ jobs:
           name: playwright-html-report
           path: playwright-report/
           retention-days: 14
+
+      - name: Deploy Live Playwright HTML Report to GitHub Pages
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./playwright-report
+          force_orphan: true
+          enable_jekyll: false
+          commit_message: "chore: publish live Playwright HTML report (${{ github.run_number }})"

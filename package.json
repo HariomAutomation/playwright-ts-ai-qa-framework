@@ -9,7 +9,9 @@
     "test:api": "playwright test --project=api",
     "test:ai": "playwright test --project=ai-eval",
     "typecheck": "tsc --noEmit",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "qa:testdata": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/utils/qaToolkitCli.ts testdata",
+    "qa:summary": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/utils/qaToolkitCli.ts summary"
   },
   "keywords": [
     "playwright",
